@@ -40,11 +40,15 @@ jobs:
 
       - name: Publish to npm
         run: |
-          if npm view "device-mcp@$VERSION" version >/dev/null 2>&1; then
+          if npm view "device-mcp@$VERSION" version --prefer-online >/dev/null 2>&1; then
             echo "device-mcp@$VERSION is already on npm, skipping publish"
-          else
-            npm publish --access public
+            exit 0
           fi
+          # npm view can lag right after a manual publish; a 409 means the version is there
+          npm publish --access public 2>&1 | tee publish.log || {
+            grep -q 'E409' publish.log && echo "device-mcp@$VERSION is already on npm" && exit 0
+            exit 1
+          }
 
       - name: GitHub release
         env:
