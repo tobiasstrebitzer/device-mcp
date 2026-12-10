@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensureDir, loadConfig, paths, readJson, repoDir, resolveDevice } from './config.ts'
+import { gestureListeners } from './client.ts'
 import { client } from './device.ts'
 import { must, run } from './exec.ts'
 import { alive, detach } from './runner.ts'
@@ -20,7 +21,8 @@ const eventsFile = () => join(paths.run, 'record-events.jsonl')
 const logFile = () => join(paths.run, 'record.log')
 
 type RecordState = { pid: number; file: string; udid: string; startedAt: number; scale?: number }
-export type RecordEvent = { t: number; action: string; input?: unknown }
+/** t: seconds into the video when the command was sent to WDA; done: when WDA confirmed it (the touch is in between). */
+export type RecordEvent = { t: number; done?: number; action: string; input?: unknown }
 export type Sidecar = { file: string; udid: string; startedAt: number; scale?: number; events: RecordEvent[] }
 
 /** Compile the recorder when it is missing or its source changed (about 2 s). */
@@ -57,10 +59,14 @@ export function recording(): RecordState | undefined {
 }
 
 /** Log an action against the running recording (no-op when not recording). */
-export function markEvent(action: string, input?: unknown, at = Date.now()) {
+export function markEvent(action: string, input?: unknown, at = Date.now(), acked?: number) {
   if (!existsSync(stateFile())) return
-  appendFileSync(eventsFile(), `${JSON.stringify({ at, action, input })}\n`)
+  appendFileSync(eventsFile(), `${JSON.stringify({ at, acked, action, input })}\n`)
 }
+
+// Every touch and app command is logged when it is sent, not when the action started: TapText first walks the
+// accessibility tree, which can take seconds.
+gestureListeners.push((e) => markEvent(e.action, e.input, e.sent, e.acked))
 
 export async function recordStart(opts: { name?: string; maxSeconds?: number } = {}): Promise<{ file: string; device: string }> {
   const current = readState()
@@ -109,8 +115,13 @@ export async function recordStop(): Promise<RecordResult> {
         .trim()
         .split('\n')
         .filter(Boolean)
-        .map((line) => JSON.parse(line) as { at: number; action: string; input?: unknown })
-        .map((e) => ({ t: Math.round(e.at - state.startedAt) / 1000, action: e.action, input: e.input }))
+        .map((line) => JSON.parse(line) as { at: number; acked?: number; action: string; input?: unknown })
+        .map((e) => ({
+          t: Math.round(e.at - state.startedAt) / 1000,
+          ...(e.acked ? { done: Math.round(e.acked - state.startedAt) / 1000 } : {}),
+          action: e.action,
+          input: e.input,
+        }))
     : []
   rmSync(eventsFile(), { force: true })
   const sidecar = state.file.replace(/\.mov$/, '.json')
@@ -137,6 +148,10 @@ export async function probeVideo(file: string): Promise<Probe> {
   if (!s) throw new Error(`No video stream in ${file}`)
   return { width: Number(s.width), height: Number(s.height), seconds: Math.round(Number(s.duration) * 1000) / 1000, frames: Number(s.nb_read_packets) }
 }
+
+/** "event 2610-2750 ms: tap {...}": sent to WDA - confirmed by WDA, in video time. */
+export const eventText = (e: RecordEvent) =>
+  `event ${(e.t * 1000).toFixed(0)}${e.done !== undefined ? `-${(e.done * 1000).toFixed(0)}` : ''} ms: ${e.action}${e.input ? ` ${JSON.stringify(e.input)}` : ''}`
 
 export function readSidecar(file: string): Sidecar | undefined {
   const sidecar = file.replace(/\.mov$/, '.json')

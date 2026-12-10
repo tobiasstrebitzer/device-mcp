@@ -45,8 +45,9 @@ export async function locate(text: string, opts: { exact?: boolean; type?: strin
 export async function tapText(text: string, opts: { exact?: boolean; type?: string; index?: number } = {}) {
   const hit = await locate(text, opts)
   const { x, y } = center(hit)
-  await client().tap(x, y)
-  return { x, y, element: `${hit.type} "${hit.text}"` }
+  const element = `${hit.type} "${hit.text}"`
+  await client().tap(x, y, element)
+  return { x, y, element }
 }
 
 export async function waitFor(text: string, opts: { timeout?: number; gone?: boolean } = {}): Promise<number> {

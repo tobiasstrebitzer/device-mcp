@@ -17,6 +17,10 @@ const NOT_AUTHORIZED = 'Not authorized for performing UI testing actions'
 export const UNAUTHORIZED_HINT =
   'the phone revoked UI automation: unlock it, check Settings > Developer > Enable UI Automation, then restart the runner'
 
+/** A touch or app command, with when it was sent to WDA and when WDA confirmed it (unix ms). */
+export type GestureEvent = { action: string; input: Record<string, unknown>; sent: number; acked: number }
+export const gestureListeners: Array<(e: GestureEvent) => void> = []
+
 export class WdaClient {
   readonly base: string
   #session: string | undefined
@@ -85,6 +89,15 @@ export class WdaClient {
     }
   }
 
+  async #gesture(action: string, input: Record<string, unknown>, path: string, body: unknown): Promise<unknown> {
+    await this.#sessionId() // a first session request shouldn't count as touch latency
+    const sent = Date.now()
+    const res = await this.#inSession('POST', path, body)
+    const acked = Date.now()
+    for (const listener of gestureListeners) listener({ action, input, sent, acked })
+    return res
+  }
+
   async screenshotPng(): Promise<Buffer> {
     const res = await this.#call<{ value: string }>('GET', '/screenshot')
     return Buffer.from(res.value, 'base64')
@@ -105,39 +118,41 @@ export class WdaClient {
     return res.value
   }
 
-  tap(x: number, y: number) {
-    return this.#inSession('POST', '/wda/tap', { x, y })
+  /** note: what was tapped, kept with the gesture event (e.g. the element TapText matched) */
+  tap(x: number, y: number, note?: string) {
+    return this.#gesture('tap', { x, y, ...(note ? { element: note } : {}) }, '/wda/tap', { x, y })
   }
 
   doubleTap(x: number, y: number) {
-    return this.#inSession('POST', '/wda/doubleTap', { x, y })
+    return this.#gesture('doubleTap', { x, y }, '/wda/doubleTap', { x, y })
   }
 
   longPress(x: number, y: number, duration: number) {
-    return this.#inSession('POST', '/wda/touchAndHold', { x, y, duration })
+    return this.#gesture('longPress', { x, y, duration }, '/wda/touchAndHold', { x, y, duration })
   }
 
   drag(fromX: number, fromY: number, toX: number, toY: number, duration: number) {
-    return this.#inSession('POST', '/wda/dragfromtoforduration', { fromX, fromY, toX, toY, duration })
+    const body = { fromX, fromY, toX, toY, duration }
+    return this.#gesture('swipe', body, '/wda/dragfromtoforduration', body)
   }
 
   type(text: string) {
-    return this.#inSession('POST', '/wda/keys', { value: [...text] })
+    return this.#gesture('type', { length: text.length }, '/wda/keys', { value: [...text] })
   }
 
   pressButton(name: 'home' | 'volumeUp' | 'volumeDown') {
-    return this.#inSession('POST', '/wda/pressButton', { name })
+    return this.#gesture('pressButton', { name }, '/wda/pressButton', { name })
   }
 
   launch(bundleId: string) {
-    return this.#inSession('POST', '/wda/apps/launch', { bundleId })
+    return this.#gesture('launch', { bundleId }, '/wda/apps/launch', { bundleId })
   }
 
   activate(bundleId: string) {
-    return this.#inSession('POST', '/wda/apps/activate', { bundleId })
+    return this.#gesture('activate', { bundleId }, '/wda/apps/activate', { bundleId })
   }
 
   terminate(bundleId: string) {
-    return this.#inSession('POST', '/wda/apps/terminate', { bundleId })
+    return this.#gesture('terminate', { bundleId }, '/wda/apps/terminate', { bundleId })
   }
 }

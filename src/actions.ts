@@ -7,7 +7,7 @@ import { client, frontmost, resetClient, screen, screenshot, tapText, tree, wait
 import { running, runnerLog, start, stop } from './runner.ts'
 import { build, readLock, update } from './wda.ts'
 import { frames, framesText, type FramesResult } from './frames.ts'
-import { markEvent, recording, recordStart, recordStop, type RecordResult } from './recorder.ts'
+import { eventText, recording, recordStart, recordStop, type RecordResult } from './recorder.ts'
 
 // Device actions are served over every transport (CLI, MCP stdio/HTTP, REST). Setup actions are CLI-only.
 
@@ -251,7 +251,7 @@ export const app = createAction({
 const recordText = (r: RecordResult) =>
   [
     `Saved ${r.file} (${[r.size, r.seconds !== undefined ? `${r.seconds} s` : '', r.frames ? `${r.frames} frames` : ''].filter(Boolean).join(', ')})`,
-    ...r.events.map((e) => `event ${(e.t * 1000).toFixed(0)} ms: ${e.action}${e.input ? ` ${JSON.stringify(e.input)}` : ''}`),
+    ...r.events.map(eventText),
     'Measure it with Frames.',
   ].join('\n')
 
@@ -292,14 +292,9 @@ export const record = createAction({
     await recordStart({ name: a.name, maxSeconds: a.before + a.after + 30 })
     try {
       await new Promise((r) => setTimeout(r, a.before * 1000))
-      if (a.tapText) {
-        const at = Date.now()
-        const hit = await tapText(a.tapText)
-        markEvent('tapText', { text: a.tapText, element: hit.element, x: hit.x, y: hit.y }, at)
-      } else if (a.x !== undefined && a.y !== undefined) {
-        markEvent('tap', { x: a.x, y: a.y })
-        await client().tap(a.x, a.y)
-      }
+      // the tap itself is logged by the recorder when it is sent to WDA
+      if (a.tapText) await tapText(a.tapText)
+      else if (a.x !== undefined && a.y !== undefined) await client().tap(a.x, a.y)
       await new Promise((r) => setTimeout(r, a.after * 1000))
     } catch (err) {
       await recordStop().catch(() => undefined)
@@ -336,10 +331,8 @@ export const framesAction = createAction({
 /** Device errors (runner down, element missing) are the caller's to act on: surface the message instead of a bare 500. */
 function legible<A extends Action>(action: A): A {
   const run = action.run as (input: unknown, context: unknown) => Promise<unknown>
-  const recorded = action.kind !== 'query' && !action.name.startsWith('record')
   const wrapped = async (input: unknown, context: unknown) => {
     try {
-      if (recorded) markEvent(action.name, input)
       return await run(input, context)
     } catch (err) {
       if (err instanceof SilkweaveError || !(err instanceof Error)) throw err
