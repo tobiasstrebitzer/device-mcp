@@ -12,7 +12,7 @@
 
 <p align="center">
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%E2%86%92%20iOS-4514D6">
-  <img alt="Node" src="https://img.shields.io/badge/node-%E2%89%A524-0192A6">
+  <img alt="Node" src="https://img.shields.io/badge/node-%E2%89%A522.12-0192A6">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-stdio%20%7C%20HTTP-FA9D0E">
   <img alt="WebDriverAgent" src="https://img.shields.io/badge/WebDriverAgent-17.2.3-12E7DD">
 </p>
@@ -48,40 +48,47 @@ Appium's XCTest server, which it builds from a pinned upstream release:
 
 ## Requirements
 
-- macOS with Xcode and an Apple Development signing team
-- Node 24+ and pnpm
-- `iproxy`: `brew install libimobiledevice`
-- A paired iPhone with **Developer Mode** on and **Settings > Developer > Enable UI Automation** on
+- A Mac with Xcode and an Apple ID signed in to Xcode (a free account works)
+- Node 22.12+
+- An iPhone with **Developer Mode** on and **Settings > Developer > Enable UI Automation** on
+
+`setup` checks all of this and tells you how to fix what is missing. Nothing else to install: the USB port forward
+is built in.
 
 ## Quick start
 
-1. **Install and build** the runner:
+```sh
+npx device-mcp setup
+```
 
-   ```sh
-   git clone git@github.com:tobiasstrebitzer/device-mcp.git && cd device-mcp
-   pnpm install
-   mkdir -p ~/.device-mcp && echo '{"team":"<TEAM_ID>"}' > ~/.device-mcp/config.json
-   node src/cli.ts build     # fetch the pinned release, apply overlay + patches, build and sign
-   ```
+Setup walks you through it and only asks when something needs doing:
 
-2. **Start it** on the phone (unlock it; iOS may ask for the passcode to enable automation):
+1. **Checks this Mac:** Xcode, its license and first launch, the iOS SDK, git. Offers to run the fix where there is one.
+2. **Picks a signing team** from the Apple Development certificates in your keychain and gives the runner its own
+   bundle id (`bi.atomic.devicemcp.<team>`).
+3. **Checks the phone:** paired with this Mac, Developer Mode on.
+4. **Builds the runner:** fetches the pinned WebDriverAgent release, applies our changes, builds and signs it
+   (1 to 3 minutes the first time).
+5. **Starts it** if you say yes: unlock the phone; iOS may ask for the passcode to enable automation.
+6. **Connects Claude Code** (`claude mcp add device --scope user -- npx -y device-mcp mcp`) and prints the
+   command for any other MCP client.
 
-   ```sh
-   node src/cli.ts start     # installs and runs the runner, forwards :8100
-   node src/cli.ts status
-   ```
+Then ask your agent:
 
-3. **Connect your agent** (user scope, so every project sees it):
+> Take a screenshot of my phone and tell me which app is open.
 
-   ```sh
-   claude mcp add device --scope user -- node "$PWD/src/cli.ts" mcp
-   ```
+Prefer a fixed install? `npm install -g device-mcp && device-mcp setup` registers `device-mcp mcp` instead, which
+starts faster. Run `device-mcp doctor` any time to check everything without changing anything.
 
-   Any MCP client that can start a stdio server works with the same command.
+### From source
 
-4. **Ask it something:**
+Needs Node 24+ (it runs the TypeScript directly) and pnpm.
 
-   > Take a screenshot of my phone and tell me which app is open.
+```sh
+git clone git@github.com:tobiasstrebitzer/device-mcp.git && cd device-mcp
+pnpm install
+node src/cli.ts setup     # registers `node <checkout>/src/cli.ts mcp`
+```
 
 ## Tools
 
@@ -102,8 +109,8 @@ back with the result.
 | `PressButton` | `press-button home` | Hardware buttons. Asks first. |
 | `App` | `app launch\|activate\|terminate <bundle-id>` | Launch, activate or terminate an app. Asks first. |
 
-Setup commands are CLI-only: `devices` (paired devices), `update` (pin the latest WebDriverAgent release), `build`
-and `serve`. See `node src/cli.ts --help` and `<command> --help`.
+Setup commands are CLI-only: `setup`, `doctor`, `devices` (paired devices), `update` (pin the latest WebDriverAgent
+release), `build` and `serve`. See `device-mcp --help` and `<command> --help`.
 
 Coordinates are points (an iPhone 16e is 390×844).
 
@@ -111,22 +118,23 @@ Coordinates are points (an iPhone 16e is 390×844).
 
 ```
  agent ──MCP stdio──▶ device-mcp mcp ─┐
- agent ──MCP HTTP───▶ :8787/mcp      ─┼─▶ USB (iproxy :8100) or Wi-Fi ──▶ WebDriverAgent ──XCTest──▶ iOS
- curl  ──REST───────▶ :8788          ─┤                                   (runner app on the phone)
- you   ──CLI────────▶ node src/cli.ts ┘
+ agent ──MCP HTTP───▶ :8787/mcp      ─┼─▶ USB (usbmuxd :8100) or Wi-Fi ──▶ WebDriverAgent ──XCTest──▶ iOS
+ curl  ──REST───────▶ :8788          ─┤                                    (runner app on the phone)
+ you   ──CLI────────▶ device-mcp     ─┘
 ```
 
 Configuration lives in `~/.device-mcp/config.json` (or `DEVICE_MCP_HOME`):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `team` | (required) | Apple Development team id for signing (or `DEVICE_MCP_TEAM`). |
+| `team` | chosen by `setup` | Apple Development team id for signing (or `DEVICE_MCP_TEAM`). |
 | `device` | first paired device | UDID or device name (or `DEVICE_MCP_DEVICE`). |
 | `port` | `8100` | Local port forwarded to WebDriverAgent (or `DEVICE_MCP_PORT`). |
-| `bundleId` | from `wda/branding.json` | Bundle id of the runner app. |
+| `bundleId` | `wda/branding.json` id + `.<team>` | Bundle id of the runner app. Bundle ids belong to the first team that registers them. |
 | `token` | generated on first use | Bearer token for HTTP MCP and REST (or `DEVICE_MCP_TOKEN`). |
 
-The same directory holds the fetched sources, the work copy, the build, logs and screenshots.
+The same directory holds the fetched sources, the work copy, the build, logs and screenshots. Over USB, `start`
+runs a small port forward in the background that talks to macOS's usbmuxd directly (no `iproxy` needed).
 
 ## Serve over the network
 
@@ -135,7 +143,7 @@ Tailscale:
 
 ```sh
 # On the Mac with the phone
-node src/cli.ts serve --host 0.0.0.0          # MCP on :8787, REST on :8788
+device-mcp serve --host 0.0.0.0               # MCP on :8787, REST on :8788
 
 # On any other machine
 claude mcp add device --transport http http://<mac>:8787/mcp --header "Authorization: Bearer <token>"
@@ -150,13 +158,17 @@ curl -H "Authorization: Bearer <token>" http://<mac>:8788/status   # queries are
 
 The upstream project is never forked. Each build starts from the pinned release and layers our changes on top:
 
-- `wda/lock.json`: the pinned release. `node src/cli.ts update` moves it to the newest `appium-webdriveragent@x.y.z` tag.
+- `wda/lock.json`: the pinned release. `device-mcp update` moves it to the newest `appium-webdriveragent@x.y.z` tag
+  (in a checkout it rewrites `wda/lock.json`; in an npm install it pins in `~/.device-mcp/lock.json`, and the newer
+  of the two wins).
 - `wda/branding.json`: display name (written into the runner's Info.plist, then re-signed) and bundle id.
 - `wda/overlay/`: files copied over the upstream tree (the app icon lives here; `scripts/icon.swift` renders it).
 - `wda/patches/*.patch`: code changes, applied in order with `git apply`. To make one, edit `~/.device-mcp/work` after
   a build and run `git diff --no-index` against the pristine copy in
   `~/.device-mcp/sources/<commit>/packages/webdriveragent`. If an update breaks a patch, the build fails and names
   the patch; the previous build keeps working.
+- `build` stamps the build with the pin, team, bundle id and a hash of the branding, overlay and patches, so `setup`
+  and `doctor` know when it needs rebuilding.
 
 `0001-welcome-screen.patch` shows a welcome screen (status and LAN address) in the runner app while it runs. The build
 also adds `UILaunchScreen` to the Info.plist so iOS does not letterbox it.
@@ -166,6 +178,8 @@ the home screen it quits straight away, and that is expected.
 
 ## Troubleshooting
 
+Start with `device-mcp doctor`: it checks Xcode, signing, the phone and the build, and says what to do.
+
 | Symptom | Fix |
 | --- | --- |
 | "Timed out while enabling automation mode" | Turn on Enable UI Automation, unlock the phone, enter the passcode if asked. |
@@ -174,5 +188,11 @@ the home screen it quits straight away, and that is expected.
 | Passcode prompt on every `start` | That's iOS enabling automation mode and it can't be skipped. Keep the runner running (`start` reuses it). |
 | Can't bring the runner app to the front | `app activate` doesn't work on it; tap its home-screen icon. Never `app launch` it: that restarts the test runner and kills WebDriverAgent. |
 | Taps in the runner app take about a minute | XCTest waits for its own app to go idle. Taps in other apps are fast. |
+| Build fails with "is not installed" | Download the iOS platform: `xcodebuild -downloadPlatform iOS`. |
+| Build fails because the bundle id "is not available" | Another team owns it: set a different `"bundleId"` in `~/.device-mcp/config.json`. |
 
-Logs: `~/.device-mcp/run/{build,runner,iproxy}.log`.
+Logs: `~/.device-mcp/run/{build,runner,forward}.log`.
+
+## License
+
+MIT

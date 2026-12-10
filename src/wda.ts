@@ -1,6 +1,7 @@
-import { cpSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { ensureDir, loadConfig, paths, readJson, resolveDevice, type Branding } from './config.ts'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { ensureDir, isCheckout, loadConfig, paths, readJson, repoDir, resolveDevice, type Branding } from './config.ts'
 import { must } from './exec.ts'
 
 const upstream = 'https://github.com/appium/appium-ios'
@@ -34,16 +35,64 @@ export async function latestRelease(): Promise<Lock> {
   return best
 }
 
+/** The pinned release: the newer of the one shipped in wda/lock.json and one pinned locally by `update`. */
 export function readLock(): Lock {
-  if (!existsSync(paths.lock)) throw new Error('No wda/lock.json yet: run `device-mcp update` first.')
-  return readJson<Lock>(paths.lock)
+  const locks = [paths.lock, paths.localLock].filter((f) => existsSync(f)).map((f) => readJson<Lock>(f))
+  const best = locks.reduce<Lock | undefined>((a, b) => (!a || newer(semver(b.tag), semver(a.tag)) ? b : a), undefined)
+  if (!best) throw new Error('No WebDriverAgent release pinned: run `device-mcp update` first.')
+  return best
 }
 
-export async function update(): Promise<{ from?: string; to: Lock }> {
-  const from = existsSync(paths.lock) ? readLock().tag : undefined
+/** In a checkout `update` moves the shipped pin (to commit); in an npm install it pins in the state dir. */
+export async function update(): Promise<{ from?: string; to: Lock; file: string }> {
+  const from = (() => {
+    try {
+      return readLock().tag
+    } catch {
+      return undefined
+    }
+  })()
   const to = await latestRelease()
-  writeFileSync(paths.lock, `${JSON.stringify(to, null, 2)}\n`)
-  return { from, to }
+  const file = isCheckout ? paths.lock : paths.localLock
+  ensureDir(join(file, '..'))
+  writeFileSync(file, `${JSON.stringify(to, null, 2)}\n`)
+  return { from, to, file }
+}
+
+export type Stamp = { version: string; tag: string; commit: string; team: string; bundleId: string; inputs: string }
+
+const stampFile = () => join(paths.build, 'device-mcp.json')
+
+/** Hash of everything we layer on top of upstream, so a changed patch or icon triggers a rebuild. */
+function inputsHash(): string {
+  const hash = createHash('sha256')
+  for (const root of [paths.branding, paths.overlay, paths.patches]) {
+    if (!existsSync(root)) continue
+    const files = statSync(root).isDirectory()
+      ? readdirSync(root, { recursive: true, encoding: 'utf8' }).map((f) => join(root, f)).filter((f) => statSync(f).isFile()).sort()
+      : [root]
+    for (const f of files) hash.update(relative(repoDir, f)).update(readFileSync(f))
+  }
+  return hash.digest('hex').slice(0, 16)
+}
+
+export function wantedStamp(): Stamp {
+  const config = loadConfig()
+  const lock = readLock()
+  const { version } = readJson<{ version: string }>(join(repoDir, 'package.json'))
+  return { version, tag: lock.tag, commit: lock.commit, team: config.team, bundleId: config.bundleId, inputs: inputsHash() }
+}
+
+/** Why the current build is out of date, or undefined when it matches the pin, team, bundle id and our changes. */
+export function staleReason(): string | undefined {
+  const app = runnerApp()
+  if (!existsSync(app) || !existsSync(stampFile())) return 'not built yet'
+  const have = readJson<Stamp>(stampFile())
+  const want = wantedStamp()
+  if (have.tag !== want.tag || have.commit !== want.commit) return `built ${have.tag}, pinned ${want.tag}`
+  if (have.team !== want.team || have.bundleId !== want.bundleId) return `built for ${have.bundleId} (${have.team}), configured ${want.bundleId} (${want.team})`
+  if (have.inputs !== want.inputs) return 'branding, overlay or patches changed'
+  return undefined
 }
 
 async function fetchSource(lock: Lock): Promise<string> {
@@ -103,6 +152,24 @@ async function brand(app: string, branding: Branding) {
   await must('codesign', ['--force', '--sign', identity, '--preserve-metadata=entitlements,requirements,flags', '--generate-entitlement-der', app])
 }
 
+/** Plain-language next steps for the xcodebuild failures new users hit. */
+function buildHint(logFile: string): string {
+  const text = existsSync(logFile) ? readFileSync(logFile, 'utf8') : ''
+  if (/is not installed\. To use with Xcode|download and install the platform/i.test(text)) {
+    return '\nThe iOS platform is missing: run `xcodebuild -downloadPlatform iOS` (or Xcode > Settings > Components).'
+  }
+  if (/No Account for Team|No accounts? (with|found)|not logged in/i.test(text)) {
+    return '\nXcode has no account for this team: Xcode > Settings > Accounts, add your Apple ID.'
+  }
+  if (/is not available|cannot be registered to your development team|failed to register bundle identifier/i.test(text)) {
+    return '\nThe bundle id is taken: set another "bundleId" in config.json and build again.'
+  }
+  if (/device .* (is not|isn.t) registered|Your team has no devices/i.test(text)) {
+    return '\nConnect the phone by USB (unlocked) so Xcode can register it with your team, then build again.'
+  }
+  return ''
+}
+
 export async function build(): Promise<{ tag: string; app: string; seconds: number }> {
   const started = Date.now()
   const config = loadConfig()
@@ -127,10 +194,11 @@ export async function build(): Promise<{ tag: string; app: string; seconds: numb
       `> '${logFile}' 2>&1; code=$?; grep -h '^\\*\\* ' '${logFile}'; tail -5 '${logFile}'; exit $code`,
     ].join(' '),
   ], { cwd: work }).catch((err: Error) => {
-    throw new Error(`xcodebuild failed, full log in ${logFile}\n${err.message}`)
+    throw new Error(`xcodebuild failed, full log in ${logFile}\n${err.message}${buildHint(logFile)}`)
   })
   if (!result.includes('TEST BUILD SUCCEEDED')) throw new Error(`xcodebuild did not report success, see ${logFile}`)
   const app = runnerApp()
   await brand(app, branding)
+  writeFileSync(stampFile(), `${JSON.stringify(wantedStamp(), null, 2)}\n`)
   return { tag: readLock().tag, app, seconds: Math.round((Date.now() - started) / 1000) }
 }

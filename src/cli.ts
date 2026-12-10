@@ -9,6 +9,8 @@ import { http } from '@silkweave/mcp/server'
 import { z } from 'zod'
 import { buildWda, deviceActions, devices, updateWda } from './actions.ts'
 import { paths, readJson, repoDir, serverToken } from './config.ts'
+import { doctorAction, setupAction } from './setup.ts'
+import { forward } from './usbmux.ts'
 
 const { version } = readJson<{ version: string }>(`${repoDir}/package.json`)
 const info = { name: 'device-mcp', version, description: 'Drive a physical iPhone through WebDriverAgent' }
@@ -50,12 +52,15 @@ const serve = createAction({
   },
 })
 
-if (process.argv[2] === 'mcp') {
+if (process.argv[2] === '__forward') {
+  // Background USB port forward started by `start` (replaces iproxy)
+  await forward(Number(process.argv[3]), process.argv[4]!)
+} else if (process.argv[2] === 'mcp') {
   // stdout carries the protocol, so this bypasses the CLI adapter (it prints a banner)
   await silkweave({ ...info, instructions }).adapter(stdio({ legacy: true })).actions(deviceActions).start()
 } else {
   await silkweave({ ...info, description: `${info.description}. \`device-mcp mcp\` serves MCP over stdio. State: ${paths.config}` })
     .adapter(cli())
-    .actions([...deviceActions, devices, updateWda, buildWda, serve])
+    .actions([setupAction, doctorAction, ...deviceActions, devices, updateWda, buildWda, serve])
     .start()
 }

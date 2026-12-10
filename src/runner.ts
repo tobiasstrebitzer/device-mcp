@@ -60,7 +60,10 @@ export async function start(): Promise<{ url: string; device: string; reused: bo
   ensureDir(paths.run)
   writeFileSync(runnerLog(), '')
   const wired = device.transport === 'wired'
-  const proxyPid = wired ? detach('iproxy', [`${config.port}:8100`, '-u', device.udid], join(paths.run, 'iproxy.log')) : undefined
+  // The forward is this CLI running `__forward` in the background (argv[1] is src/cli.ts or the installed bin)
+  const proxyPid = wired
+    ? detach(process.execPath, [process.argv[1]!, '__forward', String(config.port), device.udid], join(paths.run, 'forward.log'))
+    : undefined
   const runnerPid = detach('xcodebuild', ['test-without-building', '-xctestrun', testrun, '-destination', `id=${device.udid}`], runnerLog())
   const next: RunState = { udid: device.udid, url: `http://127.0.0.1:${config.port}`, runnerPid, proxyPid, startedAt: new Date().toISOString() }
   writeFileSync(stateFile(), JSON.stringify(next, null, 2))
@@ -73,7 +76,7 @@ export async function start(): Promise<{ url: string; device: string; reused: bo
       }
     }
     if (await new WdaClient(next.url).ready()) return { url: next.url, device: `${device.name} (iOS ${device.os}, ${wired ? 'USB' : 'Wi-Fi'})`, reused: false }
-    const failure = runnerFailure()
+    const failure = runnerFailure() ?? (proxyPid && !alive(proxyPid) ? `the port forward exited, see ${join(paths.run, 'forward.log')}` : undefined)
     if (failure || !alive(runnerPid)) {
       await stop()
       throw new Error(`WebDriverAgent did not start: ${failure ?? 'xcodebuild exited'}\nLog: ${runnerLog()}`)

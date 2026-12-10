@@ -285,11 +285,11 @@ export const devices = createAction({
 
 export const updateWda = createAction({
   name: 'update',
-  description: 'Pin the latest WebDriverAgent release in wda/lock.json.',
+  description: 'Pin the latest WebDriverAgent release (wda/lock.json in a checkout, ~/.device-mcp/lock.json otherwise).',
   input: z.object({}),
   run: async () => {
     const r = await update()
-    return { done: r.from === r.to.tag ? `already on ${r.to.tag}` : `${r.from ?? 'none'} -> ${r.to.tag}, run \`device-mcp build\`` }
+    return { done: r.from === r.to.tag ? `already on ${r.to.tag}` : `${r.from ?? 'none'} -> ${r.to.tag}, run \`device-mcp build\``, file: r.file }
   },
 })
 
