@@ -15,7 +15,7 @@ Drives a physical iPhone through WebDriverAgent (WDA): build pipeline, CLI and s
 
 - check: `pnpm typecheck`
 - test: skip (needs the phone; smoke by hand: `start`, `status`, `screenshot`, `tree`)
-- push: no (no remote yet)
+- push: yes (origin: github.com/tobiasstrebitzer/device-mcp, private)
 - version_bump: no
 - publish: no
 - co_authored_by: no (global)
