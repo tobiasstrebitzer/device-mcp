@@ -19,5 +19,5 @@ Drives a physical iPhone through WebDriverAgent (WDA): build pipeline, CLI and s
 - version_bump: no
 - publish: no
 - co_authored_by: no (global)
-- docs: README.md + this file (AGENTS.md; CLAUDE.md only imports it)
+- docs: README.md + this file (AGENTS.md)
 - frontend_smoke: not configured
