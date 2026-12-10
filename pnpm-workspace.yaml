@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - '@silkweave/auth@7.4.0'
+  - '@silkweave/core@7.4.0'
+  - '@silkweave/fastify@7.4.0'
+  - '@silkweave/mcp@7.4.0'
