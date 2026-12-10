@@ -2,6 +2,7 @@
 import { parseArgs } from 'node:util'
 import { listDevices, loadConfig, paths, resolveDevice } from './config.ts'
 import { client, frontmost, screen, screenshot, tapText, tree, waitFor } from './device.ts'
+import { UNAUTHORIZED_HINT } from './client.ts'
 import { serve } from './mcp.ts'
 import { running, runnerLog, start, stop } from './runner.ts'
 import { build, readLock, update } from './wda.ts'
@@ -78,8 +79,9 @@ async function main() {
       })()
       const device = await resolveDevice(config).then((d) => `${d.name} (iOS ${d.os}, ${d.transport})`, (e: Error) => e.message)
       const up = await client().ready()
-      out(`wda: ${lock}\ndevice: ${device}\nrunner: ${up ? 'up' : running() ? 'starting' : 'stopped'} (${client().base}, log ${runnerLog()})`)
-      if (up) {
+      const authorized = up && (await client().authorized())
+      out(`wda: ${lock}\ndevice: ${device}\nrunner: ${up ? (authorized ? 'up' : `up but not authorized, ${UNAUTHORIZED_HINT}`) : running() ? 'starting' : 'stopped'} (${client().base}, log ${runnerLog()})`)
+      if (authorized) {
         const s = await screen()
         out(`screen: ${s.width}x${s.height} pt @${s.scale}x\nfrontmost: ${await frontmost()}`)
       }

@@ -47,4 +47,9 @@ The upstream project is never forked. Each build starts from the pinned release 
 
 - "Timed out while enabling automation mode": turn on Enable UI Automation, unlock the phone, enter the passcode if asked.
 - "Unlock ... to Continue": the phone is locked; the runner waits until it is unlocked.
+- "Not authorized for performing UI testing actions" (`status` says "up but not authorized"): iOS revoked automation
+  while the runner kept running. Unlock the phone, check Enable UI Automation, then `start` (it restarts a runner that
+  answers but is not authorized).
+- The passcode prompt on every `start` is iOS asking to enable automation mode; it cannot be skipped. Keep the runner
+  running (`start` reuses it) instead of restarting it.
 - Logs: `~/.device-mcp/run/{build,runner,iproxy}.log`.

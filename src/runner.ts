@@ -50,7 +50,8 @@ function runnerFailure(): string | undefined {
 export async function start(): Promise<{ url: string; device: string; reused: boolean }> {
   const config = loadConfig()
   const state = readState()
-  if (state && alive(state.runnerPid) && (await new WdaClient(state.url).ready())) {
+  const current = state && alive(state.runnerPid) ? new WdaClient(state.url) : undefined
+  if (state && current && (await current.ready()) && (await current.authorized())) {
     return { url: state.url, device: state.udid, reused: true }
   }
   await stop()

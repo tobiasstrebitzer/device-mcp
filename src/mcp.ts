@@ -3,6 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { loadConfig, resolveDevice } from './config.ts'
 import { client, frontmost, resetClient, screen, screenshot, tapText, tree, waitFor } from './device.ts'
+import { UNAUTHORIZED_HINT } from './client.ts'
 import { running, start, stop } from './runner.ts'
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
@@ -51,9 +52,10 @@ export async function serve() {
       const config = loadConfig()
       const device = await resolveDevice(config).catch((e: Error) => e.message)
       const up = await client().ready()
+      const authorized = up && (await client().authorized())
       const lines = [`device: ${typeof device === 'string' ? device : `${device.name} (iOS ${device.os}, ${device.udid}, ${device.transport})`}`]
-      lines.push(`runner: ${up ? 'up' : running() ? 'starting' : 'stopped'} at ${client().base}`)
-      if (up) {
+      lines.push(`runner: ${up ? (authorized ? 'up' : `up but not authorized, ${UNAUTHORIZED_HINT}`) : running() ? 'starting' : 'stopped'} at ${client().base}`)
+      if (authorized) {
         const s = await screen()
         lines.push(`screen: ${s.width}x${s.height} pt @${s.scale}x`, `frontmost: ${await frontmost()}`)
       }

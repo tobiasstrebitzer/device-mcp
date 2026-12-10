@@ -13,6 +13,10 @@ export type SourceNode = {
 
 export type ActiveApp = { bundleId: string; name?: string; pid?: number }
 
+const NOT_AUTHORIZED = 'Not authorized for performing UI testing actions'
+export const UNAUTHORIZED_HINT =
+  'the phone revoked UI automation: unlock it, check Settings > Developer > Enable UI Automation, then restart the runner'
+
 export class WdaClient {
   readonly base: string
   #session: string | undefined
@@ -36,7 +40,9 @@ export class WdaClient {
     const json = (await res.json().catch(() => ({}))) as { value?: unknown; sessionId?: string }
     const value = json.value as { error?: string; message?: string } | undefined
     if (!res.ok || (value && typeof value === 'object' && 'error' in value && value.error)) {
-      const err = new Error(`${method} ${path}: ${value?.message ?? value?.error ?? res.status}`) as Error & { wda?: string }
+      const message = String(value?.message ?? value?.error ?? res.status)
+      const hint = message.includes(NOT_AUTHORIZED) ? ` (${UNAUTHORIZED_HINT})` : ''
+      const err = new Error(`${method} ${path}: ${message}${hint}`) as Error & { wda?: string }
       err.wda = value?.error
       throw err
     }
@@ -50,6 +56,12 @@ export class WdaClient {
     } catch {
       return false
     }
+  }
+
+  /** False when the runner answers but iOS refuses UI automation (it then reports no foreground app, pid 0). */
+  async authorized(): Promise<boolean> {
+    const app = await this.activeApp().catch(() => undefined)
+    return !!app && app.pid !== 0
   }
 
   async #sessionId(): Promise<string> {
@@ -84,9 +96,8 @@ export class WdaClient {
   }
 
   async screen(): Promise<{ width: number; height: number; scale: number }> {
-    const size = await this.#inSession<{ value: { width: number; height: number } }>('GET', '/window/size')
-    const screen = await this.#call<{ value: { scale: number } }>('GET', '/wda/screen')
-    return { ...size.value, scale: screen.value.scale }
+    const res = await this.#call<{ value: { screenSize: { width: number; height: number }; scale: number } }>('GET', '/wda/screen')
+    return { ...res.value.screenSize, scale: res.value.scale }
   }
 
   async activeApp(): Promise<ActiveApp> {
