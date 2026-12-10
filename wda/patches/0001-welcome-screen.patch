@@ -1,0 +1,137 @@
+diff --git a/WebDriverAgentRunner/UITestingUITests.m b/WebDriverAgentRunner/UITestingUITests.m
+index 5ffafa8..9198b16 100644
+--- a/WebDriverAgentRunner/UITestingUITests.m
++++ b/WebDriverAgentRunner/UITestingUITests.m
+@@ -13,6 +13,124 @@
+ #import <WebDriverAgentLib/FBFailureProofTestCase.h>
+ #import <WebDriverAgentLib/FBWebServer.h>
+ #import <WebDriverAgentLib/XCTestCase.h>
++#import <UIKit/UIKit.h>
++#include <ifaddrs.h>
++#include <arpa/inet.h>
++
++// Device MCP: welcome screen shown by the runner app instead of a black screen.
++static UIWindow *DMWelcomeWindow;
++
++static NSString *DMWifiAddress(void)
++{
++  struct ifaddrs *list = NULL;
++  NSString *address = nil;
++  if (getifaddrs(&list) != 0) {
++    return nil;
++  }
++  for (struct ifaddrs *it = list; it; it = it->ifa_next) {
++    if (it->ifa_addr && it->ifa_addr->sa_family == AF_INET && strcmp(it->ifa_name, "en0") == 0) {
++      char buffer[INET_ADDRSTRLEN];
++      inet_ntop(AF_INET, &((struct sockaddr_in *)it->ifa_addr)->sin_addr, buffer, sizeof(buffer));
++      address = [NSString stringWithUTF8String:buffer];
++      break;
++    }
++  }
++  freeifaddrs(list);
++  return address;
++}
++
++static UILabel *DMLabel(NSString *text, UIFont *font, UIColor *color)
++{
++  UILabel *label = [UILabel new];
++  label.text = text;
++  label.font = font;
++  label.textColor = color;
++  label.textAlignment = NSTextAlignmentCenter;
++  label.numberOfLines = 0;
++  return label;
++}
++
++static void DMShowWelcome(void)
++{
++  UIWindowScene *scene = nil;
++  for (UIScene *candidate in UIApplication.sharedApplication.connectedScenes) {
++    if ([candidate isKindOfClass:UIWindowScene.class]) {
++      scene = (UIWindowScene *)candidate;
++      break;
++    }
++  }
++  UIWindow *window = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
++  UIViewController *controller = [UIViewController new];
++  UIView *root = controller.view;
++  root.backgroundColor = [UIColor colorWithRed:0.05 green:0.06 blue:0.09 alpha:1];
++
++  CAGradientLayer *glow = [CAGradientLayer layer];
++  glow.type = kCAGradientLayerRadial;
++  glow.colors = @[(id)[UIColor colorWithRed:0.18 green:0.42 blue:0.95 alpha:0.45].CGColor, (id)UIColor.clearColor.CGColor];
++  glow.startPoint = CGPointMake(0.5, 0.32);
++  glow.endPoint = CGPointMake(1.25, 0.95);
++  glow.frame = UIScreen.mainScreen.bounds;
++  [root.layer addSublayer:glow];
++
++  UIImageSymbolConfiguration *symbolConfig = [UIImageSymbolConfiguration configurationWithPointSize:64 weight:UIImageSymbolWeightLight];
++  UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"iphone.radiowaves.left.and.right" withConfiguration:symbolConfig]];
++  icon.tintColor = UIColor.whiteColor;
++  icon.contentMode = UIViewContentModeScaleAspectFit;
++
++  UILabel *title = DMLabel(@"Device MCP", [UIFont systemFontOfSize:34 weight:UIFontWeightBold], UIColor.whiteColor);
++  UILabel *subtitle = DMLabel(@"This iPhone is ready for your agents.", [UIFont systemFontOfSize:17 weight:UIFontWeightRegular],
++                              [UIColor colorWithWhite:1 alpha:0.7]);
++
++  NSUInteger port = FBConfiguration.sharedInstance.bindingPortRange.location;
++  NSString *address = DMWifiAddress();
++  NSString *endpoint = address ? [NSString stringWithFormat:@"%@:%lu", address, (unsigned long)port]
++                               : [NSString stringWithFormat:@"USB, port %lu", (unsigned long)port];
++  UILabel *status = DMLabel([NSString stringWithFormat:@"●  Running   %@", endpoint],
++                            [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightMedium],
++                            [UIColor colorWithRed:0.45 green:0.9 blue:0.6 alpha:1]);
++  UIView *pill = [UIView new];
++  pill.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
++  pill.layer.cornerRadius = 18;
++  pill.layer.borderWidth = 1;
++  pill.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.12].CGColor;
++  status.translatesAutoresizingMaskIntoConstraints = NO;
++  [pill addSubview:status];
++  [NSLayoutConstraint activateConstraints:@[
++    [status.topAnchor constraintEqualToAnchor:pill.topAnchor constant:9],
++    [status.bottomAnchor constraintEqualToAnchor:pill.bottomAnchor constant:-9],
++    [status.leadingAnchor constraintEqualToAnchor:pill.leadingAnchor constant:18],
++    [status.trailingAnchor constraintEqualToAnchor:pill.trailingAnchor constant:-18],
++  ]];
++
++  UILabel *hint = DMLabel(@"You can switch to other apps: automation keeps running in the background. "
++                          @"Locking the phone pauses it.",
++                          [UIFont systemFontOfSize:13 weight:UIFontWeightRegular], [UIColor colorWithWhite:1 alpha:0.45]);
++
++  UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, title, subtitle, pill]];
++  stack.axis = UILayoutConstraintAxisVertical;
++  stack.alignment = UIStackViewAlignmentCenter;
++  stack.spacing = 14;
++  [stack setCustomSpacing:28 afterView:icon];
++  [stack setCustomSpacing:32 afterView:subtitle];
++  stack.translatesAutoresizingMaskIntoConstraints = NO;
++  hint.translatesAutoresizingMaskIntoConstraints = NO;
++  [root addSubview:stack];
++  [root addSubview:hint];
++  UILayoutGuide *safe = root.safeAreaLayoutGuide;
++  [NSLayoutConstraint activateConstraints:@[
++    [stack.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
++    [stack.centerYAnchor constraintEqualToAnchor:root.centerYAnchor constant:-30],
++    [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:32],
++    [hint.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:40],
++    [hint.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-40],
++    [hint.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-24],
++  ]];
++
++  window.rootViewController = controller;
++  window.windowLevel = UIWindowLevelNormal + 1;
++  [window makeKeyAndVisible];
++  DMWelcomeWindow = window;
++}
+ 
+ @interface UITestingUITests : FBFailureProofTestCase <FBWebServerDelegate>
+ @end
+@@ -45,6 +163,7 @@
+ {
+   FBWebServer *webServer = [[FBWebServer alloc] init];
+   webServer.delegate = self;
++  DMShowWelcome();
+   [webServer startServing];
+ }
+ 

@@ -82,4 +82,7 @@ screen it quits at once, and that is expected.
   answers but is not authorized).
 - The passcode prompt on every `start` is iOS asking to enable automation mode; it cannot be skipped. Keep the runner
   running (`start` reuses it) instead of restarting it.
+- Opening the runner app from an agent: `app activate` does not bring it to the front, tap its home-screen icon instead.
+  Never `app launch` it (that restarts the test runner and kills WDA). Taps inside the runner app itself take about a
+  minute, because XCTest waits for its own app to go idle; taps in other apps are fast.
 - Logs: `~/.device-mcp/run/{build,runner,iproxy}.log`.

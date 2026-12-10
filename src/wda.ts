@@ -95,6 +95,8 @@ export function xctestrun(): string {
 async function brand(app: string, branding: Branding) {
   const plist = join(app, 'Info.plist')
   await must('plutil', ['-replace', 'CFBundleDisplayName', '-string', branding.displayName, plist])
+  // Without a launch screen iOS runs the app letterboxed, which squeezes the welcome screen into a card.
+  await must('plutil', ['-replace', 'UILaunchScreen', '-dictionary', plist])
   const sig = await must('sh', ['-c', `codesign -dvv "${app}" 2>&1`])
   const identity = /Authority=(.+)/.exec(sig)?.[1]
   if (!identity) throw new Error(`Cannot read the signing identity of ${app}`)
@@ -121,7 +123,8 @@ export async function build(): Promise<{ tag: string; app: string; seconds: numb
       `DEVELOPMENT_TEAM=${config.team} CODE_SIGN_STYLE=Automatic`,
       `PRODUCT_BUNDLE_IDENTIFIER=${config.bundleId}`,
       '-allowProvisioningUpdates',
-      `> '${logFile}' 2>&1; code=$?; tail -5 '${logFile}'; exit $code`,
+      // analyzer notes can follow the result banner, so grep for it instead of relying on the tail
+      `> '${logFile}' 2>&1; code=$?; grep -h '^\\*\\* ' '${logFile}'; tail -5 '${logFile}'; exit $code`,
     ].join(' '),
   ], { cwd: work }).catch((err: Error) => {
     throw new Error(`xcodebuild failed, full log in ${logFile}\n${err.message}`)
