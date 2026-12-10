@@ -18,17 +18,43 @@ node src/cli.ts start      # installs and runs the runner on the phone, forwards
 
 ## Use
 
-CLI: `node src/cli.ts shot | tree | tap X Y | tap-text "Allow" | swipe X1 Y1 X2 Y2 | type "hi" | wait "Done" | launch <id>`.
-Coordinates are points (iPhone 16e: 390x844); a screenshot at the default scale 1 maps one pixel to one point.
+Every device action is defined once in `src/actions.ts` with [Silkweave](https://silkweave.dev) and served as a CLI, an
+MCP server (stdio or HTTP) and a REST API. Coordinates are points (iPhone 16e: 390x844); a screenshot at the default
+scale 1 maps one pixel to one point. Each action reports the frontmost app; add `--screenshot` (MCP: `screenshot: true`)
+to get a screenshot back.
 
-MCP (stdio):
+CLI (`node src/cli.ts --help`, `<command> --help`):
 
 ```sh
-claude mcp add device -- node /path/to/device-mcp/src/cli.ts mcp
+node src/cli.ts status | start | stop
+node src/cli.ts screenshot [name] [--scale 2] [--format png]   # writes ~/.device-mcp/shots/<name>.jpg
+node src/cli.ts tree [--all]
+node src/cli.ts tap X Y | double-tap X Y | long-press X Y [--seconds 2] | tap-text "Allow" [--type Button]
+node src/cli.ts swipe X1 Y1 X2 Y2 [--seconds 0.3] | type "hi" | press-button home | wait-for "Done" [--gone]
+node src/cli.ts app launch|activate|terminate <bundle-id>
+node src/cli.ts devices | update | build
 ```
 
-Tools: `device_status`, `device_start`, `device_stop`, `screenshot`, `ui_tree`, `tap`, `tap_text`, `double_tap`,
-`long_press`, `swipe`, `type_text`, `press_button`, `wait_for_text`, `app`. Each action reports the frontmost app.
+MCP over stdio:
+
+```sh
+claude mcp add device --scope user -- node /path/to/device-mcp/src/cli.ts mcp
+```
+
+Tools: `Status`, `Start`, `Stop`, `Screenshot`, `Tree`, `Tap`, `TapText`, `DoubleTap`, `LongPress`, `Swipe`, `Type`,
+`PressButton`, `WaitFor`, `App`.
+
+MCP over HTTP plus the REST API, both behind a bearer token (`"token"` in `~/.device-mcp/config.json`, generated on
+first use, or `DEVICE_MCP_TOKEN`):
+
+```sh
+node src/cli.ts serve [--host 0.0.0.0] [--port 8787] [--api-port 8788]
+claude mcp add device --transport http http://<mac>:8787/mcp --header "Authorization: Bearer <token>"
+curl -H "Authorization: Bearer <token>" http://<mac>:8788/status        # queries are GET, actions POST JSON
+```
+
+The REST API's reference UI is at `http://<mac>:8788/` (needs the token too). The default host `127.0.0.1` only accepts
+this Mac; use `--host 0.0.0.0` for other machines.
 
 ## WebDriverAgent changes
 
@@ -41,7 +67,11 @@ The upstream project is never forked. Each build starts from the pinned release 
   a build and running `git diff --no-index` against the pristine copy in `~/.device-mcp/sources/<commit>/packages/webdriveragent`.
   An update whose patch no longer applies fails and names the patch; the previous build keeps working.
 
-`scripts/icon.swift` renders the icon.
+`scripts/icon.swift` renders the icon. `0001-welcome-screen.patch` shows a welcome screen (status and LAN address) in the
+runner app while it runs; the build also adds `UILaunchScreen` to its Info.plist so iOS does not letterbox it.
+
+The runner app's executable is Apple's XCTRunner: it only runs while `start` holds a test session. Opened from the home
+screen it quits at once, and that is expected.
 
 ## Troubleshooting
 

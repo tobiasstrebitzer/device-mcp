@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,6 +56,18 @@ export function loadConfig(): Config {
     port: Number(process.env.DEVICE_MCP_PORT ?? file.port ?? 8100),
     bundleId: file.bundleId ?? branding.bundleId,
   }
+}
+
+/** Bearer token for the HTTP servers: DEVICE_MCP_TOKEN, else "token" in config.json (generated on first use). */
+export function serverToken(): string {
+  if (process.env.DEVICE_MCP_TOKEN) return process.env.DEVICE_MCP_TOKEN
+  const file = existsSync(paths.config) ? readJson<Record<string, unknown>>(paths.config) : {}
+  if (typeof file.token === 'string' && file.token) return file.token
+  const token = randomBytes(24).toString('base64url')
+  ensureDir(stateDir)
+  writeFileSync(paths.config, `${JSON.stringify({ ...file, token }, null, 2)}\n`, { mode: 0o600 })
+  chmodSync(paths.config, 0o600)
+  return token
 }
 
 type DevicectlDevice = {
