@@ -46,7 +46,7 @@ jobs:
           fi
           # npm view can lag right after a manual publish; a 409 means the version is there
           npm publish --access public 2>&1 | tee publish.log || {
-            grep -q 'E409' publish.log && echo "device-mcp@$VERSION is already on npm" && exit 0
+            grep -q "E409" publish.log && echo "device-mcp@$VERSION is already on npm (or staged, waiting for approval on npmjs.com)" && exit 0
             exit 1
           }
 
