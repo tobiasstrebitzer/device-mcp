@@ -20,6 +20,8 @@ Drives a physical iPhone through WebDriverAgent (WDA): build pipeline, CLI and s
 - The phone belongs to a person: never launch or switch apps, press home or start the runner without asking.
   The same rules go to MCP clients as server `instructions` in `src/cli.ts`: keep the two in sync.
 - Coordinates are points; a screenshot at scale 1 is one pixel per point.
+- Tree reads skip WDA's `visible` attribute (15 s vs 0.3 s on a 700-element screen; `tree.ts` judges visibility by the
+  rect) and every session lowers WDA's idle wait to 1 s (`SESSION_SETTINGS` in `src/client.ts`). Keep both.
 
 ## Wrapup Config
 

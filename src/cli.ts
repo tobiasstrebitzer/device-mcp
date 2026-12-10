@@ -20,6 +20,7 @@ const instructions = `Drives a real iPhone over WebDriverAgent. The phone belong
 - Ask before you launch, activate or terminate an app, press home or call Start, unless they already said yes for this task. Never launch the runner app (it kills WebDriverAgent).
 - Call Status first: it says whether the runner is up, the screen size and the frontmost app. If it is down or "not authorized", ask the person to unlock the phone and allow Start.
 - Find targets with Tree, then prefer TapText over coordinates. Coordinates are points; a Screenshot at scale 1 (the default) is one pixel per point, so pixel positions are tap positions. Use scale 2 or 3 only to read small text.
+- Tree, TapText and WaitFor read the whole accessibility tree, which can take many seconds on long or still-loading lists (food delivery, shopping, feeds). There, use Screenshot and Tap with coordinates. The runner handles one request at a time: wait for each call to finish before sending the next.
 - Actions report the frontmost app; pass screenshot: true to see the result instead of taking a separate Screenshot.
 - To measure a transition (USB only): Record around one tap, or RecordStart / actions / RecordStop, then Frames for per-frame timing, motion segments, dropped frames and a contact sheet.`
 

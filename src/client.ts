@@ -21,24 +21,54 @@ export const UNAUTHORIZED_HINT =
 export type GestureEvent = { action: string; input: Record<string, unknown>; sent: number; acked: number }
 export const gestureListeners: Array<(e: GestureEvent) => void> = []
 
+/**
+ * Page source attributes we skip: each costs per-element accessibility lookups on the phone. visible is the expensive
+ * one (home screen, 700 elements: 15 s with it, 0.3 s without); visibility comes from the rect instead (tree.ts).
+ */
+const UNUSED_ATTRIBUTES =
+  'visible,accessible,nativeAccessibilityElement,focused,traits,customActions,placeholderValue,nativeFrame,minValue,maxValue,frame'
+
+/**
+ * Session settings. WDA waits up to 10 s for the app to go idle (plus 2 s of animation cool-off) before snapshots
+ * and actions; skeleton loaders and endless animations hit that limit on every call.
+ */
+const SESSION_SETTINGS = { waitForIdleTimeout: 1, animationCoolOffTimeout: 0 }
+
+/** Tree reads give up sooner than other calls, with advice instead of a bare timeout. */
+const SOURCE_TIMEOUT = 30_000
+const SLOW_TREE_HINT =
+  'the accessibility tree of this screen is too slow to read (large or still loading). Use Screenshot and Tap with coordinates here'
+
 export class WdaClient {
   readonly base: string
   #session: string | undefined
+  /** WDA serves one request at a time: queue ours instead of stacking them behind a slow one. */
+  #queue: Promise<unknown> = Promise.resolve()
 
   constructor(base: string) {
     this.base = base
   }
 
-  async #call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  #call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, timeout = 60_000): Promise<T> {
+    const next = this.#queue.then(() => this.#send<T>(method, path, body, timeout))
+    this.#queue = next.catch(() => undefined)
+    return next
+  }
+
+  async #send<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown, timeout: number): Promise<T> {
     let res: Response
     try {
       res = await fetch(this.base + path, {
         method,
         headers: body === undefined ? undefined : { 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(timeout),
       })
     } catch (err) {
+      if ((err as Error).name === 'TimeoutError') {
+        const hint = path.includes('/source') ? SLOW_TREE_HINT : 'the runner may be busy with an earlier request'
+        throw new Error(`${method} ${path}: no answer from WebDriverAgent within ${timeout / 1000} s: ${hint}`)
+      }
       throw new Error(`WebDriverAgent is not reachable on ${this.base} (run \`device-mcp start\`): ${(err as Error).message}`)
     }
     const json = (await res.json().catch(() => ({}))) as { value?: unknown; sessionId?: string }
@@ -75,6 +105,8 @@ export class WdaClient {
     })
     const id = res.sessionId ?? res.value.sessionId
     if (!id) throw new Error('WebDriverAgent returned no session id')
+    // settings are global in WDA and reset with every new session
+    await this.#call('POST', `/session/${id}/appium/settings`, { settings: SESSION_SETTINGS }).catch(() => undefined)
     this.#session = id
     return id
   }
@@ -104,7 +136,9 @@ export class WdaClient {
   }
 
   async source(): Promise<SourceNode> {
-    const res = await this.#call<{ value: SourceNode }>('GET', '/source?format=json')
+    await this.#sessionId() // applies SESSION_SETTINGS; the source itself is read from the frontmost app
+    const path = `/source?format=json&excluded_attributes=${UNUSED_ATTRIBUTES}`
+    const res = await this.#call<{ value: SourceNode }>('GET', path, undefined, SOURCE_TIMEOUT)
     return res.value
   }
 

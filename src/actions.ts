@@ -194,12 +194,14 @@ export const swipe = createAction({
 
 export const typeText = createAction({
   name: 'type',
-  description: 'Type into the focused field (tap the field first). "\\n" presses return.',
+  description: 'Type into the focused field (tap the field first). A newline (or a literal \\n) presses return.',
   input: z.object({ text: z.string().describe('Text to type'), screenshot: withShot }),
   args: ['text'],
   run: async (a) => {
-    await client().type(a.text)
-    return after(`Typed ${a.text.length} characters`, 0.2, a.screenshot)
+    // agents often send the two characters backslash and n when they mean return
+    const text = a.text.replace(/\\n/g, '\n')
+    await client().type(text)
+    return after(`Typed ${text.length} characters`, 0.2, a.screenshot)
   },
   toolResult: doneResult,
 })

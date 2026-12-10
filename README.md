@@ -228,7 +228,8 @@ Start with `device-mcp doctor`: it checks Xcode, signing, the phone and the buil
 | Taps in the runner app take about a minute | XCTest waits for its own app to go idle. Taps in other apps are fast. |
 | Build fails with "is not installed" | Download the iOS platform: `xcodebuild -downloadPlatform iOS`. |
 | Build fails because the bundle id "is not available" | Another team owns it: set a different `"bundleId"` in `~/.device-mcp/config.json`. |
-
+| `tree`, `tap-text` or `wait-for` time out in a busy app | Long or still-loading lists (food delivery, shopping, feeds) can make the tree slow to read. Use `screenshot` and `tap` with coordinates on those screens. |
+| `status` says "stopped" after the phone was locked | iOS withdraws UI automation on lock and the runner exits. Unlock the phone and `start` again. |
 | Recording says camera access is denied | System Settings > Privacy & Security > Camera: allow the app that runs device-mcp (Terminal, your editor or MCP client). |
 | "no iPhone screen capture device" | Recording needs USB: connect the phone with a cable, unlock it and trust this Mac. |
 
