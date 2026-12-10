@@ -1,0 +1,24 @@
+{
+  "name": "device-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Drive a physical iPhone from agents: WebDriverAgent build pipeline, CLI and MCP server",
+  "type": "module",
+  "bin": {
+    "device-mcp": "src/cli.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
