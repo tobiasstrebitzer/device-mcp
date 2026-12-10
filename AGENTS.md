@@ -27,7 +27,7 @@ Drives a physical iPhone through WebDriverAgent (WDA): build pipeline, CLI and s
 
 - check: `pnpm typecheck`
 - test: skip (needs the phone; smoke by hand: `start`, `status`, `screenshot`, `tree`)
-- push: yes (origin: github.com/tobiasstrebitzer/device-mcp, private)
+- push: yes (origin: github.com/tobiasstrebitzer/device-mcp, public)
 - version_bump: yes (`npm version patch|minor --no-git-tag-version` when shipping user-facing changes)
 - publish: yes, from CI: commit, `git tag v<version>`, `git push --follow-tags`. `.github/workflows/release.yml`
   publishes to npm (trusted publishing, no token) and creates the GitHub release. Never publish by hand.
