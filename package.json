@@ -24,8 +24,7 @@
   "files": [
     "dist",
     "wda",
-    "recorder",
-    "docs/logo.png"
+    "recorder"
   ],
   "os": [
     "darwin"
