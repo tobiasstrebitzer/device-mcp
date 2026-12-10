@@ -7,6 +7,7 @@ import { createAction } from '@silkweave/core'
 import { z } from 'zod'
 import { defaultBundleId, isCheckout, listDevices, loadConfig, paths, readConfigFile, repoDir, resolveDevice, saveConfig, type Device } from './config.ts'
 import { run } from './exec.ts'
+import { recorderCheck, recorderCompiled } from './recorder.ts'
 import { start } from './runner.ts'
 import { build, staleReason } from './wda.ts'
 
@@ -216,6 +217,25 @@ const runnerBuilt: Check = {
   },
 }
 
+const AUTH = ['not asked yet', 'restricted', 'denied', 'allowed']
+
+const recordingReady: Check = {
+  name: 'Screen recording',
+  run: async () => {
+    const ffmpeg = await succeeds('ffmpeg', ['-version'])
+    const brew = await succeeds('which', ['brew'])
+    const ffmpegFix: Fix = { text: 'Frames (measuring recordings) needs ffmpeg.', command: brew ? ['brew', 'install', 'ffmpeg'] : undefined }
+    if (!recorderCompiled()) return warn(ffmpeg ? { text: 'The recorder is compiled on first use (or by `device-mcp setup`).' } : ffmpegFix, 'not set up')
+    const check = await recorderCheck().catch(() => undefined)
+    const auth = check ? (AUTH[check.authorization] ?? String(check.authorization)) : 'unknown'
+    if (check?.authorization === 2 || check?.authorization === 1) {
+      return warn({ text: 'Recording needs camera access for the app that runs device-mcp (Terminal, your editor or MCP client): System Settings > Privacy & Security > Camera.' }, `camera ${auth}`)
+    }
+    if (!ffmpeg) return warn(ffmpegFix, `camera ${auth}, no ffmpeg`)
+    return ok(`camera ${auth}, ffmpeg`)
+  },
+}
+
 const mcpRegistered: Check = {
   name: 'Claude Code',
   run: async () => {
@@ -225,7 +245,7 @@ const mcpRegistered: Check = {
   },
 }
 
-const allChecks = [...system, signing, teamConfigured, phonePaired, developerMode, runnerBuilt, mcpRegistered]
+const allChecks = [...system, signing, teamConfigured, phonePaired, developerMode, runnerBuilt, recordingReady, mcpRegistered]
 
 function print(name: string, r: Result) {
   const mark = r.ok ? green('✓') : r.warn ? yellow('!') : red('✗')
@@ -315,6 +335,21 @@ export async function setup(): Promise<Record<string, string>> {
       } else {
         out('    Later: `device-mcp build`')
       }
+    }
+
+    // Optional: screen recording (compile the helper, ask for camera access once, ffmpeg for Frames)
+    try {
+      const check = await recorderCheck({ request: true })
+      print('Screen recording', check.authorization === 3 ? ok('camera allowed') : warn({ text: '' }, `camera ${AUTH[check.authorization] ?? check.authorization}`))
+      if (check.authorization !== 3) {
+        out('    Recording needs camera access for this app: System Settings > Privacy & Security > Camera.')
+      }
+    } catch (err) {
+      print('Screen recording', warn({ text: '' }, (err as Error).message))
+    }
+    const rec = await recordingReady.run()
+    if (!rec.ok && rec.fix?.command && (await confirm(p, `    ${rec.fix.text} Install it (${quote(rec.fix.command)})?`, false))) {
+      await runInherit(rec.fix.command)
     }
 
     out('')

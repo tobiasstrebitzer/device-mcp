@@ -51,6 +51,7 @@ Appium's XCTest server, which it builds from a pinned upstream release:
 - A Mac with Xcode and an Apple ID signed in to Xcode (a free account works)
 - Node 22.12+
 - An iPhone with **Developer Mode** on and **Settings > Developer > Enable UI Automation** on
+- Optional, for measuring recordings: `ffmpeg` (`brew install ffmpeg`)
 
 `setup` checks all of this and tells you how to fix what is missing. Nothing else to install: the USB port forward
 is built in.
@@ -108,11 +109,42 @@ back with the result.
 | `WaitFor` | `wait-for "Done" [--gone]` | Wait until an element appears or disappears. |
 | `PressButton` | `press-button home` | Hardware buttons. Asks first. |
 | `App` | `app launch\|activate\|terminate <bundle-id>` | Launch, activate or terminate an app. Asks first. |
+| `Record` | `record [--tap-text "Back"] [--before 0.5] [--after 2]` | Record a transition around one tap (USB). |
+| `RecordStart`, `RecordStop` | `record-start [name]`, `record-stop` | Record anything in between; actions taken meanwhile are logged with their time. |
+| `Frames` | `frames <file.mov> [--crop 0,0,390,120] [--sheet 12]` | Measure a recording frame by frame: change per frame, the box that moved, motion segments, dropped frames, contact sheet. |
 
 Setup commands are CLI-only: `setup`, `doctor`, `devices` (paired devices), `update` (pin the latest WebDriverAgent
 release), `build` and `serve`. See `device-mcp --help` and `<command> --help`.
 
 Coordinates are points (an iPhone 16e is 390×844).
+
+## Recording transitions
+
+Screen recording measures what screenshots can't: how long a transition takes and whether it drops frames. It
+uses the same path as QuickTime (the phone's screen as a capture device over USB): full resolution at 60 fps,
+with nothing extra running on the phone, so the measurement doesn't slow the app down.
+
+```sh
+device-mcp record --tap-text "General" --after 1.5      # -> ~/.device-mcp/recordings/<time>.mov (+ .json)
+device-mcp frames ~/.device-mcp/recordings/<time>.mov --sheet 12
+```
+
+Output looks like this (illustrative numbers):
+
+```
+1170x2532 @3x (390x844 pt), 2.05 s, 121 frames (avg 59 fps, variable: no frames while still)
+event 503 ms: tapText {"text":"General",...}
+motion 571-1004 ms (433 ms, 27 frames, longest gap 33.3 ms, ~1 dropped at 60 fps)
+frame     t_ms    dt  change  changed box (pt)
+   31    571.2  33.4    6.10  0,47 -> 390,844
+```
+
+- Videos have a variable frame rate: iOS sends no frames while the screen is still, so `dt` is the real gap and a
+  gap above 16.7 ms during motion is a dropped frame.
+- `--crop x,y,w,h` (points) limits the analysis to a region, e.g. the navigation bar. `--from/--to` (seconds) to a
+  time window. `--sheet N` saves a contact sheet of the first motion (MCP returns it as an image).
+- The recorder (`recorder/rec.swift`) is compiled with `swiftc` on first use into `~/.device-mcp/bin`. macOS asks
+  for camera access once, for the app that runs device-mcp (`setup` triggers the prompt).
 
 ## How it works
 
@@ -191,7 +223,10 @@ Start with `device-mcp doctor`: it checks Xcode, signing, the phone and the buil
 | Build fails with "is not installed" | Download the iOS platform: `xcodebuild -downloadPlatform iOS`. |
 | Build fails because the bundle id "is not available" | Another team owns it: set a different `"bundleId"` in `~/.device-mcp/config.json`. |
 
-Logs: `~/.device-mcp/run/{build,runner,forward}.log`.
+| Recording says camera access is denied | System Settings > Privacy & Security > Camera: allow the app that runs device-mcp (Terminal, your editor or MCP client). |
+| "no iPhone screen capture device" | Recording needs USB: connect the phone with a cable, unlock it and trust this Mac. |
+
+Logs: `~/.device-mcp/run/{build,runner,forward,record}.log`.
 
 ## License
 

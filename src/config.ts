@@ -18,6 +18,8 @@ export const paths = {
   build: join(stateDir, 'build'),
   run: join(stateDir, 'run'),
   shots: join(stateDir, 'shots'),
+  recordings: join(stateDir, 'recordings'),
+  bin: join(stateDir, 'bin'),
   lock: join(wdaDir, 'lock.json'),
   localLock: join(stateDir, 'lock.json'),
   branding: join(wdaDir, 'branding.json'),

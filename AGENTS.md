@@ -11,6 +11,9 @@ Drives a physical iPhone through WebDriverAgent (WDA): build pipeline, CLI and s
   `src/cli.ts` wires the adapters; setup actions (`setup`, `doctor`, `build`, `update`, `devices`, `serve`) are
   CLI-only. `src/setup.ts` holds the checks; `setup` fixes, `doctor` only reports.
 - The USB port forward is `src/usbmux.ts` (usbmuxd protocol), run by `start` as `cli.ts __forward` in the background.
+- Recording: `recorder/rec.swift` (CoreMediaIO screen capture + AVCaptureMovieFileOutput, shipped as source and
+  compiled with swiftc into `~/.device-mcp/bin`), driven by `src/recorder.ts`; `src/frames.ts` analyses with ffmpeg.
+  Non-query actions are logged into the running recording by the `legible` wrapper in `src/actions.ts`.
 - `wda/lock.json` ships with the package; `update` in an npm install writes `~/.device-mcp/lock.json` (newer wins).
   The default bundle id is per team (`<branding id>.<team>`): bundle ids belong to the first team that registers them.
 - State lives in `~/.device-mcp` (config incl. the HTTP bearer token, sources, work copy, build, logs, shots).

@@ -11,7 +11,7 @@ type RunState = { udid: string; url: string; runnerPid: number; proxyPid?: numbe
 const stateFile = () => join(paths.run, 'state.json')
 export const runnerLog = () => join(paths.run, 'runner.log')
 
-function alive(pid: number): boolean {
+export function alive(pid: number): boolean {
   try {
     process.kill(pid, 0)
     return true
@@ -25,7 +25,7 @@ function readState(): RunState | undefined {
   return JSON.parse(readFileSync(stateFile(), 'utf8')) as RunState
 }
 
-function detach(cmd: string, args: string[], log: string): number {
+export function detach(cmd: string, args: string[], log: string): number {
   const fd = openSync(log, 'a')
   const child = spawn(cmd, args, { detached: true, stdio: ['ignore', fd, fd] })
   child.unref()

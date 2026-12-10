@@ -1,6 +1,6 @@
 {
   "name": "device-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drive a physical iPhone from agents: WebDriverAgent build pipeline, CLI and MCP server",
   "keywords": [
     "mcp",
@@ -24,6 +24,7 @@
   "files": [
     "dist",
     "wda",
+    "recorder",
     "docs/logo.png"
   ],
   "os": [
