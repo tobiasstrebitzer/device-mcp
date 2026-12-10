@@ -9,7 +9,7 @@ import { build, readLock, update } from './wda.ts'
 
 // Device actions are served over every transport (CLI, MCP stdio/HTTP, REST). Setup actions are CLI-only.
 
-const ASK_FIRST = 'The phone belongs to a person: ask them first unless they already said yes for this task.'
+const ASK_FIRST = 'Ask the phone\'s owner first.'
 
 type Done = { done: string; frontmost: string; screenshot?: string; mimeType?: string }
 

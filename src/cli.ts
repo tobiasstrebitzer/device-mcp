@@ -13,6 +13,13 @@ import { paths, readJson, repoDir, serverToken } from './config.ts'
 const { version } = readJson<{ version: string }>(`${repoDir}/package.json`)
 const info = { name: 'device-mcp', version, description: 'Drive a physical iPhone through WebDriverAgent' }
 
+// Sent to MCP clients on connect (Claude Code puts it in the system prompt)
+const instructions = `Drives a real iPhone over WebDriverAgent. The phone belongs to a person who may be using it.
+- Ask before you launch, activate or terminate an app, press home or call Start, unless they already said yes for this task. Never launch the runner app (it kills WebDriverAgent).
+- Call Status first: it says whether the runner is up, the screen size and the frontmost app. If it is down or "not authorized", ask the person to unlock the phone and allow Start.
+- Find targets with Tree, then prefer TapText over coordinates. Coordinates are points; a Screenshot at scale 1 (the default) is one pixel per point, so pixel positions are tap positions. Use scale 2 or 3 only to read small text.
+- Actions report the frontmost app; pass screenshot: true to see the result instead of taking a separate Screenshot.`
+
 function bearer(): AuthConfig {
   const expected = Buffer.from(serverToken())
   return {
@@ -34,7 +41,7 @@ const serve = createAction({
   }),
   run: async ({ host, port, apiPort }) => {
     const auth = bearer()
-    await silkweave(info)
+    await silkweave({ ...info, instructions })
       .adapter(http({ host, port, auth, legacy: true }))
       .adapter(fastify({ host, port: apiPort, auth }))
       .actions(deviceActions)
@@ -45,7 +52,7 @@ const serve = createAction({
 
 if (process.argv[2] === 'mcp') {
   // stdout carries the protocol, so this bypasses the CLI adapter (it prints a banner)
-  await silkweave(info).adapter(stdio({ legacy: true })).actions(deviceActions).start()
+  await silkweave({ ...info, instructions }).adapter(stdio({ legacy: true })).actions(deviceActions).start()
 } else {
   await silkweave({ ...info, description: `${info.description}. \`device-mcp mcp\` serves MCP over stdio. State: ${paths.config}` })
     .adapter(cli())

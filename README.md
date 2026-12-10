@@ -44,7 +44,7 @@ Appium's XCTest server, which it builds from a pinned upstream release:
 | 🧩 **One definition, three surfaces** | Each action is defined once with [Silkweave](https://silkweave.dev) and served as MCP (stdio or HTTP), a CLI and a REST API with docs. |
 | 🔒 **Token on the network** | HTTP MCP and REST need a bearer token and listen on localhost unless you open them up. |
 | 🧱 **Upstream, never forked** | Every build starts from the pinned WebDriverAgent release and adds our branding, files and patches on top. Updating is one command. |
-| 🙋 **Polite by default** | The phone belongs to a person. Tools that launch apps, press home or start the runner tell the agent to ask first. |
+| 🙋 **Polite by default** | The phone belongs to a person. The server's MCP instructions tell agents to ask before launching apps, pressing home or starting the runner, and how to find tap targets. |
 
 ## Requirements
 

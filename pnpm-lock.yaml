@@ -12,20 +12,20 @@ importers:
         specifier: ^1.87.1
         version: 1.87.1
       '@silkweave/auth':
-        specifier: ^7.3.0
-        version: 7.3.0(zod@4.6.7)
+        specifier: ^7.4.0
+        version: 7.4.0(zod@4.6.7)
       '@silkweave/cli':
         specifier: ^7.3.0
         version: 7.3.0
       '@silkweave/core':
-        specifier: ^7.3.0
-        version: 7.3.0(zod@4.6.7)
+        specifier: ^7.4.0
+        version: 7.4.0(zod@4.6.7)
       '@silkweave/fastify':
-        specifier: ^7.3.0
-        version: 7.3.0(@scalar/fastify-api-reference@1.87.1)
+        specifier: ^7.4.0
+        version: 7.4.0(@scalar/fastify-api-reference@1.87.1)
       '@silkweave/mcp':
-        specifier: ^7.3.0
-        version: 7.3.0(commander@15.1.0)(cors@2.8.6)(express@5.3.0)
+        specifier: ^7.4.0
+        version: 7.4.0(commander@15.1.0)(cors@2.8.6)(express@5.3.0)
       commander:
         specifier: ^15.1.0
         version: 15.1.0
@@ -141,8 +141,8 @@ packages:
     resolution: {integrity: sha512-ep4aZE96geACbUjIyx+jr7QCouCs4FUZjVnHrDPYqGQX93LeVyy0K93dtDkb0IDEqyC3iSNF2t0SUhCR2KcQdw==}
     engines: {node: '>=20'}
 
-  '@silkweave/auth@7.3.0':
-    resolution: {integrity: sha512-nZOH4f1/AZGQ4vBkrp18sUyOMlHw+2JHdSXfXmcUHw5UqwnEh9IYfgiwFflQhFr4EVBlRqJ42oCg6tv5IsJ1fA==}
+  '@silkweave/auth@7.4.0':
+    resolution: {integrity: sha512-nAPY0xoiC/fqXFfwZlow8zsSf+YxxvgJtA34BJ/cIVTiwAeXEiHkCrV5PBNUcRv+7MRlySSR4TuIZy2hNpXzRQ==}
 
   '@silkweave/cli@7.3.0':
     resolution: {integrity: sha512-sxrv81GJI9uTTofzK59C7bk22jP6JdrfjQFooOq7uGwDE2NWUz+g6+3rocC+dzoEFz8IkFjTa/HZNRrrmQ1JcA==}
@@ -153,18 +153,23 @@ packages:
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
 
-  '@silkweave/fastify@7.3.0':
-    resolution: {integrity: sha512-oh17Ja+kKBJO5xSfEycBZ9ea744c0teeSP5C1dKWwk0jF5jW5f47igoJxyBkL6AI2FG5yRcyhRTPgcf7jTRvxA==}
+  '@silkweave/core@7.4.0':
+    resolution: {integrity: sha512-CGUsc4AN03PSigmlIz/1aAe+RqnlDWTDSRVA6vWvTOSEa3JWl2OQHi+SAPaY1IrostbcwxwynK4o0keawM90Sg==}
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+
+  '@silkweave/fastify@7.4.0':
+    resolution: {integrity: sha512-9CcwzZHmLYVa9a+I4759E3PdB0G348WzDfXWnVpmlS9mCvjkm2p8gHQOwlpXfJ0gKgjcZZDmNugd6UDN/23jHw==}
     peerDependencies:
       '@scalar/fastify-api-reference': ^1.49.0
     peerDependenciesMeta:
       '@scalar/fastify-api-reference':
         optional: true
 
-  '@silkweave/mcp@7.3.0':
-    resolution: {integrity: sha512-lOCfYHB9LfTif6g39b0/uUaaVEEvsi1duCm6y449ijusjhx6jC/m2mrbI6UUokywA3IBw6QhGtaIYfDDptTYRw==}
+  '@silkweave/mcp@7.4.0':
+    resolution: {integrity: sha512-ypoQTDk5KOEl360rBf7CxcFvyRJTzN5aWVohcXd+7QUHjL9PdncEcC0e804ULOqL+AmNDWW6lo8SmbumsjhYCw==}
     peerDependencies:
-      '@silkweave/skills': ^7.3.0
+      '@silkweave/skills': ^7.4.0
       commander: ^13.1.0 || ^14.0.0 || ^15.0.0
       cors: ^2.8.5
       express: ^5.0.0
@@ -926,9 +931,9 @@ snapshots:
 
   '@scalar/validation@0.6.9': {}
 
-  '@silkweave/auth@7.3.0(zod@4.6.7)':
+  '@silkweave/auth@7.4.0(zod@4.6.7)':
     dependencies:
-      '@silkweave/core': 7.3.0(zod@4.6.7)
+      '@silkweave/core': 7.4.0(zod@4.6.7)
       jose: 6.3.1
     transitivePeerDependencies:
       - zod
@@ -944,12 +949,16 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@silkweave/fastify@7.3.0(@scalar/fastify-api-reference@1.87.1)':
+  '@silkweave/core@7.4.0(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
+
+  '@silkweave/fastify@7.4.0(@scalar/fastify-api-reference@1.87.1)':
     dependencies:
       '@fastify/cors': 11.4.3
       '@fastify/swagger': 9.9.6
-      '@silkweave/auth': 7.3.0(zod@4.6.7)
-      '@silkweave/core': 7.3.0(zod@4.6.7)
+      '@silkweave/auth': 7.4.0(zod@4.6.7)
+      '@silkweave/core': 7.4.0(zod@4.6.7)
       fastify: 5.12.8
       zod: 4.6.7
     optionalDependencies:
@@ -957,14 +966,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@silkweave/mcp@7.3.0(commander@15.1.0)(cors@2.8.6)(express@5.3.0)':
+  '@silkweave/mcp@7.4.0(commander@15.1.0)(cors@2.8.6)(express@5.3.0)':
     dependencies:
       '@modelcontextprotocol/client': 2.5.0
       '@modelcontextprotocol/express': 2.0.2(@modelcontextprotocol/server@2.5.0)(express@5.3.0)
       '@modelcontextprotocol/node': 2.1.2(@modelcontextprotocol/server@2.5.0)
       '@modelcontextprotocol/server': 2.5.0
-      '@silkweave/auth': 7.3.0(zod@4.6.7)
-      '@silkweave/core': 7.3.0(zod@4.6.7)
+      '@silkweave/auth': 7.4.0(zod@4.6.7)
+      '@silkweave/core': 7.4.0(zod@4.6.7)
       change-case: 5.4.4
       zod: 4.6.7
     optionalDependencies:

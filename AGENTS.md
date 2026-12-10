@@ -9,6 +9,7 @@ Drives a physical iPhone through WebDriverAgent (WDA): build pipeline, CLI and s
   `src/cli.ts` wires the adapters; setup actions (`build`, `update`, `devices`, `serve`) are CLI-only.
 - State lives in `~/.device-mcp` (config incl. the HTTP bearer token, sources, work copy, build, logs, shots).
 - The phone belongs to a person: never launch or switch apps, press home or start the runner without asking.
+  The same rules go to MCP clients as server `instructions` in `src/cli.ts`: keep the two in sync.
 - Coordinates are points; a screenshot at scale 1 is one pixel per point.
 
 ## Wrapup Config
